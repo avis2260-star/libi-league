@@ -344,3 +344,76 @@ describe('sync-excel-file POST — cup sheet', () => {
     ]);
   });
 });
+
+describe('sync-excel-file POST — saving the results', () => {
+  const HEADER = ['תאריך', 'מחזור', 'מחוז', 'בית', 'נק', 'נק', 'חוץ'];
+  const league = { 'טבלאות': [[1, 'חולון', 14, 10, 4, 360, 300, 60, 0, 0, 24]] };
+
+  function mockResults(opts: { prev?: unknown[]; insertError?: { message: string }; other?: unknown[] }) {
+    const inserts: unknown[][] = [];
+    fromMock.mockImplementation((table: string) => {
+      const b = queryResult({ data: [], error: null });
+      if (table !== 'game_results') return b;
+      let scope: 'season' | 'other' | null = null;
+      b.eq = () => { scope = 'season'; return b; };
+      b.neq = () => { scope = 'other'; return b; };
+      b.insert = (rows: unknown[]) => {
+        inserts.push(rows);
+        // the first insert is the new results; later ones are the restore
+        return queryResult({ data: null, error: inserts.length === 1 ? opts.insertError ?? null : null });
+      };
+      b.then = (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) =>
+        Promise.resolve({ data: scope === 'other' ? opts.other ?? [] : opts.prev ?? [], error: null }).then(res, rej);
+      return b;
+    });
+    return inserts;
+  }
+
+  it('saves a game listed twice in the file once (the later row) and says so', async () => {
+    const inserts = mockResults({});
+    const file = xlsxFile({
+      ...league,
+      'תוצאות': [
+        HEADER,
+        ['1.11.26', 4, 'צפון', 'חולון', 70, 60, 'בני נתניה'],
+        ['8.11.26', 4, 'צפון', 'חולון', 72, 61, 'בני נתניה'],
+        ['1.11.26', 4, 'צפון', 'גלי בת-ים', 55, 50, 'ידרסל חדרה'],
+      ],
+    });
+    const res = await POST(mockFileReq(file));
+    expect(res.status).toBe(200);
+    const saved = inserts[0] as { home_team: string; home_score: number }[];
+    expect(saved.map((r) => [r.home_team, r.home_score])).toEqual([['חולון', 72], ['גלי בת-ים', 55]]);
+    const { message } = await res.json();
+    expect(message).toContain('2 תוצאות משחקים');
+    expect(message).toContain('הופיעו פעמיים בקובץ');
+    expect(message).toContain('מחזור 4: חולון – בני נתניה');
+  });
+
+  it("restores the season's results and names the clash when the old cross-season key blocks the save", async () => {
+    const prev = [{ id: 'old1', season: '2024-2025', round: 1, home_team: 'חולון', away_team: 'בני נתניה', home_score: 1, away_score: 0 }];
+    const inserts = mockResults({
+      prev,
+      insertError: { message: 'duplicate key value violates unique constraint "game_results_round_home_team_away_team_key"' },
+      other: [{ season: '2023-2024', round: 4, home_team: 'חולון', away_team: 'בני נתניה' }],
+    });
+    const file = xlsxFile({ ...league, 'תוצאות': [HEADER, ['1.11.26', 4, 'צפון', 'חולון', 70, 60, 'בני נתניה']] });
+    const res = await POST(mockFileReq(file));
+    expect(res.status).toBe(409);
+    const { error } = await res.json();
+    expect(error).toContain('20261128_game_results_unique_per_season.sql');
+    expect(error).toContain('מחזור 4: חולון – בני נתניה (קיים גם בעונת 2023-2024)');
+    expect(error).toContain('תוצאות העונה הוחזרו');
+    expect(inserts[1]).toEqual(prev); // the previous results were put back
+  });
+
+  it('puts the previous results back on any other save failure too', async () => {
+    const prev = [{ id: 'old1', season: '2024-2025', round: 1, home_team: 'א', away_team: 'ב' }];
+    const inserts = mockResults({ prev, insertError: { message: 'something else broke' } });
+    const file = xlsxFile({ ...league, 'תוצאות': [HEADER, ['1.11.26', 4, 'צפון', 'חולון', 70, 60, 'בני נתניה']] });
+    const res = await POST(mockFileReq(file));
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toContain('game_results insert: something else broke');
+    expect(inserts[1]).toEqual(prev);
+  });
+});
