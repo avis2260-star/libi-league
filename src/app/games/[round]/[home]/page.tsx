@@ -509,7 +509,7 @@ export default async function GamePreviewPage({
 
       {/* Box score — per-player stats for finished games */}
       {isPlayed && (
-        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.04] overflow-hidden">
+        <div id="box-score" className="scroll-mt-24 rounded-2xl border border-white/[0.07] bg-white/[0.04] overflow-hidden">
           <div className="border-b border-white/[0.06] px-5 py-4">
             <h2 className="text-base font-black text-white">📋 {en ? 'Box Score' : 'גיליון סטטיסטיקה'}</h2>
           </div>

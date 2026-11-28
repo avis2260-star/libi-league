@@ -67,12 +67,15 @@ function GameCard({
   T,
   resolveName,
   videoUrl,
+  hasStats = false,
 }: {
   game: ResultRow;
   logos: Record<string, string | null>;
   T: (he: string) => string;
   resolveName: (s: string) => string;
   videoUrl?: string | null;
+  /** The game has a box score (player stats or a quarter breakdown). */
+  hasStats?: boolean;
 }) {
   const homeWins     = game.home_score > game.away_score;
   const awayWins     = game.away_score > game.home_score;
@@ -109,7 +112,8 @@ function GameCard({
         </a>
       )}
     <Link
-      href={`/games/${game.round}/${encodeURIComponent(homeName)}`}
+      href={`/games/${game.round}/${encodeURIComponent(homeName)}${hasStats ? '#box-score' : ''}`}
+      title={hasStats ? T('קיים גיליון סטטיסטיקה למשחק') : undefined}
       className="group grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3 py-2.5 transition hover:-translate-y-0.5 hover:border-orange-500/40 hover:bg-orange-500/[0.04] cursor-pointer"
     >
       {/* Home */}
@@ -152,6 +156,14 @@ function GameCard({
         {techni && (
           <p className="mt-0.5 text-[8px] font-bold tracking-wide text-red-400">{T('טכני *')}</p>
         )}
+        {hasStats && (
+          <p
+            className="mt-1 inline-flex items-center gap-0.5 whitespace-nowrap rounded bg-orange-500/15 px-1.5 py-px text-[10px] font-black text-orange-300 transition-colors group-hover:bg-orange-500/25"
+            aria-label={T('קיים גיליון סטטיסטיקה למשחק')}
+          >
+            📊 {T('סטטיסטיקה')}
+          </p>
+        )}
       </div>
 
       {/* Away */}
@@ -178,7 +190,7 @@ function GameCard({
 // ── Section ──────────────────────────────────────────────────────────────
 export default async function LastRoundResults() {
   const season = await getCurrentSeason();
-  const [{ data: results }, { data: gamesWithVideos }, teams, lang] = await Promise.all([
+  const [{ data: results }, { data: gamesWithVideos }, teams, lang, { data: seasonGames }] = await Promise.all([
     supabaseAdmin
       .from('game_results')
       .select('round,date,home_team,away_team,home_score,away_score,techni,division')
@@ -194,6 +206,12 @@ export default async function LastRoundResults() {
       .order('game_date', { ascending: false }),
     getTeams(),
     getLang(),
+    // This season's games rows (ids + quarters) — to tell which result cards
+    // have a box score.
+    supabaseAdmin
+      .from('games')
+      .select('id,home_quarters,away_quarters,home_team:teams!games_home_team_id_fkey(name),away_team:teams!games_away_team_id_fkey(name)')
+      .eq('season', season),
   ]);
   const T = (he: string) => st(he, lang);
   const dir = lang === 'he' ? 'rtl' : 'ltr';
@@ -238,6 +256,43 @@ export default async function LastRoundResults() {
     // Newest-first ordering: keep the first url we see for any given pair
     if (!videoByPair.has(`${home}|${away}`)) videoByPair.set(`${home}|${away}`, g.video_url);
   }
+  // ── Box-score lookup: which of this round's games have stats ──────────
+  // Same matching as the game page: the season's games rows by team pair
+  // (a home/away pair meets once per season), then any player stat line with
+  // a value, or a quarter breakdown on the row.
+  const pairOf = (home: string, away: string) => `${lcNorm(resolveName(home))}|${lcNorm(resolveName(away))}`;
+  const roundPairs = new Set(roundGames.map((g) => pairOf(g.home_team, g.away_team)));
+  const statsPairs = new Set<string>();
+  try {
+    type StatGameRow = {
+      id: string;
+      home_quarters: number[] | null;
+      away_quarters: number[] | null;
+      home_team: GameVideoRow['home_team'];
+      away_team: GameVideoRow['away_team'];
+    };
+    const pairById = new Map<string, string>();
+    for (const g of (seasonGames ?? []) as unknown as StatGameRow[]) {
+      const pair = pairOf(teamNameOf(g.home_team), teamNameOf(g.away_team));
+      if (!roundPairs.has(pair)) continue;
+      pairById.set(g.id, pair);
+      if ((g.home_quarters?.length ?? 0) > 0 && (g.away_quarters?.length ?? 0) > 0) statsPairs.add(pair);
+    }
+    if (pairById.size > 0) {
+      const { data: statRows } = await supabaseAdmin
+        .from('game_stats')
+        .select('game_id')
+        .eq('season', season)
+        .in('game_id', [...pairById.keys()])
+        .or('points.gt.0,three_pointers.gt.0,fouls.gt.0');
+      for (const r of (statRows ?? []) as { game_id: string }[]) {
+        const pair = pairById.get(r.game_id);
+        if (pair) statsPairs.add(pair);
+      }
+    }
+  } catch { /* stats are a bonus — the results still show */ }
+  const hasStatsFor = (g: ResultRow) => statsPairs.has(pairOf(g.home_team, g.away_team));
+
   const videoUrlFor = (g: ResultRow): string | null =>
     videoByPair.get(`${lcNorm(resolveName(g.home_team))}|${lcNorm(resolveName(g.away_team))}`) ??
     videoByPair.get(`${lcNorm(g.home_team)}|${lcNorm(g.away_team)}`) ??
@@ -275,7 +330,7 @@ export default async function LastRoundResults() {
               <span className="h-2 w-2 rounded-full bg-orange-400" /> {T('מחוז דרום')}
             </h3>
             {south.map((g, i) => (
-              <GameCard key={`s-${i}`} game={g} logos={logos} T={T} resolveName={resolveName} videoUrl={videoUrlFor(g)} />
+              <GameCard key={`s-${i}`} game={g} logos={logos} T={T} resolveName={resolveName} videoUrl={videoUrlFor(g)} hasStats={hasStatsFor(g)} />
             ))}
           </div>
         )}
@@ -285,14 +340,14 @@ export default async function LastRoundResults() {
               <span className="h-2 w-2 rounded-full bg-blue-400" /> {T('מחוז צפון')}
             </h3>
             {north.map((g, i) => (
-              <GameCard key={`n-${i}`} game={g} logos={logos} T={T} resolveName={resolveName} videoUrl={videoUrlFor(g)} />
+              <GameCard key={`n-${i}`} game={g} logos={logos} T={T} resolveName={resolveName} videoUrl={videoUrlFor(g)} hasStats={hasStatsFor(g)} />
             ))}
           </div>
         )}
         {other.length > 0 && (
           <div className="space-y-2 lg:col-span-2">
             {other.map((g, i) => (
-              <GameCard key={`o-${i}`} game={g} logos={logos} T={T} resolveName={resolveName} videoUrl={videoUrlFor(g)} />
+              <GameCard key={`o-${i}`} game={g} logos={logos} T={T} resolveName={resolveName} videoUrl={videoUrlFor(g)} hasStats={hasStatsFor(g)} />
             ))}
           </div>
         )}

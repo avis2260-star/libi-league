@@ -209,6 +209,8 @@ export const DICT: Record<string, string> = {
   'נמצאה טעות?': 'Found a mistake?',
   'פנו אלינו': 'Contact us',
   'קיים סרטון משחק': 'Game video available',
+  'סטטיסטיקה': 'Stats',
+  'קיים גיליון סטטיסטיקה למשחק': 'Box score available',
   'כל הזכויות שמורות': 'All rights reserved',
   'נבנה באהבה לקהילה': 'Built with love for the community',
   'עונה 2025–2026': 'Season 2025–2026',
