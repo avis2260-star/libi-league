@@ -1,0 +1,80 @@
+/** @jest-environment jsdom */
+import '@testing-library/jest-dom';
+import { render, screen } from '@testing-library/react';
+
+jest.mock('@/lib/supabase-admin', () => ({ supabaseAdmin: { from: jest.fn() } }));
+jest.mock('@/lib/supabase', () => ({ getTeams: jest.fn() }));
+jest.mock('@/lib/get-lang', () => ({ getLang: jest.fn().mockResolvedValue('he'), st: (he: string) => he }));
+jest.mock('@/lib/current-season', () => ({ getCurrentSeason: jest.fn().mockResolvedValue('2026-2027') }));
+jest.mock('@/lib/season-schedule', () => ({ getSeasonSchedule: jest.fn().mockResolvedValue([]) }));
+
+import { supabaseAdmin } from '@/lib/supabase-admin';
+import { getTeams } from '@/lib/supabase';
+
+// A chainable, awaitable stand-in for a Supabase query (the shared helper in
+// ../helpers imports next/server, which doesn't load under jsdom).
+function queryResult(response: { data?: unknown; error?: unknown }) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const b: any = {};
+  for (const m of ['select', 'eq', 'neq', 'in', 'or', 'not', 'order', 'limit']) b[m] = () => b;
+  b.then = (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => Promise.resolve(response).then(res, rej);
+  return b;
+}
+import LastRoundResults from '@/components/LastRoundResults';
+
+const fromMock = supabaseAdmin.from as jest.Mock;
+const names = ['ידרסל חדרה', 'חולון', 'ראשון גפן לציון', 'בני נתניה', 'גוטלמן השרון', 'גלי בת-ים'];
+(getTeams as jest.Mock).mockResolvedValue(names.map((name, i) => ({ id: `t${i}`, name, logo_url: null })));
+
+const result = (home: string, away: string, hs: number, as: number) => ({
+  round: 4, date: '28.11.26', home_team: home, away_team: away, home_score: hs, away_score: as, techni: false, division: 'North',
+});
+const gameRow = (id: string, home: string, away: string, quarters = false) => ({
+  id, home_team: { name: home }, away_team: { name: away },
+  home_quarters: quarters ? [20, 20, 20, 27] : null, away_quarters: quarters ? [15, 15, 20, 20] : null,
+});
+
+beforeEach(() => {
+  fromMock.mockImplementation((table: string) => {
+    if (table === 'game_results') {
+      return queryResult({
+        data: [
+          result('ידרסל חדרה', 'חולון', 87, 70),          // player stats
+          result('ראשון גפן לציון', 'בני נתניה', 63, 56), // quarters only
+          result('גוטלמן השרון', 'גלי בת-ים', 44, 38),    // nothing
+        ],
+        error: null,
+      });
+    }
+    if (table === 'games') {
+      const b = queryResult({ data: [], error: null });
+      // the video query filters with .not(); the season-games query doesn't
+      let videos = false;
+      b.not = () => { videos = true; return b; };
+      b.then = (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) =>
+        Promise.resolve({
+          data: videos ? [] : [
+            gameRow('g1', 'ידרסל חדרה', 'חולון'),
+            gameRow('g2', 'ראשון גפן לציון', 'בני נתניה', true),
+            gameRow('g3', 'גוטלמן השרון', 'גלי בת-ים'),
+          ],
+          error: null,
+        }).then(res, rej);
+      return b;
+    }
+    if (table === 'game_stats') return queryResult({ data: [{ game_id: 'g1' }], error: null });
+    return queryResult({ data: [], error: null });
+  });
+});
+
+describe('LastRoundResults — stats icon', () => {
+  it('marks the games that have a box score and links them straight to it', async () => {
+    render(await LastRoundResults());
+    expect(screen.getAllByText(/📊/)).toHaveLength(2);
+
+    const linkOf = (team: string) => screen.getByText(team).closest('a')!;
+    expect(linkOf('ידרסל חדרה')).toHaveAttribute('href', `/games/4/${encodeURIComponent('ידרסל חדרה')}#box-score`);
+    expect(linkOf('ראשון גפן לציון')).toHaveAttribute('href', `/games/4/${encodeURIComponent('ראשון גפן לציון')}#box-score`);
+    expect(linkOf('גוטלמן השרון')).toHaveAttribute('href', `/games/4/${encodeURIComponent('גוטלמן השרון')}`);
+  });
+});
