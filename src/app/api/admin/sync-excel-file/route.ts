@@ -190,6 +190,24 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Replace game results for the current season ──
+    // One row per game: the sheet can list a game twice (e.g. a make-up game
+    // entered again under its round). Keep the later row and say so — a
+    // duplicate would trip game_results' unique key and fail the whole sync.
+    const resultRows: GameResultRow[] = [];
+    const resultAt = new Map<string, number>();
+    const duplicateResults: string[] = [];
+    for (const r of results) {
+      const k = `${r.round}|${normalizeTeamName(r.home_team)}|${normalizeTeamName(r.away_team)}`;
+      const at = resultAt.get(k);
+      if (at === undefined) {
+        resultAt.set(k, resultRows.length);
+        resultRows.push(r);
+      } else {
+        resultRows[at] = r;
+        duplicateResults.push(`מחזור ${r.round}: ${r.home_team} – ${r.away_team}`);
+      }
+    }
+
     let resultsCount = 0;
     {
       const { error: delErr } = await supabaseAdmin
@@ -198,13 +216,45 @@ export async function POST(req: NextRequest) {
         .eq('season', season);
       if (delErr) throw new Error(`game_results delete: ${delErr.message}`);
     }
-    if (results.length > 0) {
-      const stamped = results.map((r) => ({ ...r, season }));
+    if (resultRows.length > 0) {
+      const stamped = resultRows.map((r) => ({ ...r, season }));
       const { error: insErr } = await supabaseAdmin
         .from('game_results')
         .insert(stamped);
-      if (insErr) throw new Error(`game_results insert: ${insErr.message}`);
-      resultsCount = results.length;
+      if (insErr) {
+        // The delete above already ran — put this season's results back so a
+        // failed upload never leaves the season without results.
+        if ((prevResults ?? []).length > 0) {
+          const { error: restoreErr } = await supabaseAdmin.from('game_results').insert(prevResults as object[]);
+          if (restoreErr) console.error('[sync-excel-file] restoring game_results failed:', restoreErr);
+        }
+        // The table's old unique key ignores the season, so a game with the
+        // same round + home + away as an earlier season's clashes with it.
+        if (/game_results_round_home_team_away_team_key/.test(insErr.message ?? '')) {
+          const { data: other } = await supabaseAdmin
+            .from('game_results')
+            .select('season, round, home_team, away_team')
+            .neq('season', season);
+          const clashes = resultRows
+            .map((r) => ({ r, o: (other ?? []).find((o) => o.round === r.round && o.home_team === r.home_team && o.away_team === r.away_team) }))
+            .filter((x) => x.o)
+            .slice(0, 5)
+            .map(({ r, o }) => `מחזור ${r.round}: ${r.home_team} – ${r.away_team} (קיים גם בעונת ${o!.season})`);
+          return NextResponse.json(
+            {
+              error:
+                'התוצאות לא נשמרו: בטבלת התוצאות יש כלל ישן שמתיר כל משחק (מחזור + בית + חוץ) פעם אחת בלבד בכל העונות יחד, ' +
+                'ומשחקים של העונה הזו זהים למשחקים מעונה קודמת. ' +
+                `הרץ ב-Supabase את supabase/migrations/20261128_game_results_unique_per_season.sql ואז העלה את הקובץ שוב. ` +
+                'תוצאות העונה הוחזרו כפי שהיו.' +
+                (clashes.length ? ` משחקים שהתנגשו: ${clashes.join(' · ')}` : ''),
+            },
+            { status: 409 },
+          );
+        }
+        throw new Error(`game_results insert: ${insErr.message}`);
+      }
+      resultsCount = resultRows.length;
     }
 
     // ── Auto-upsert games table from the schedule ─────────────────────────
@@ -487,6 +537,7 @@ export async function POST(req: NextRequest) {
     if (north.length > 0) parts.push(`${north.length} קבוצות צפון`);
     if (south.length > 0) parts.push(`${south.length} קבוצות דרום`);
     if (resultsCount > 0) parts.push(`${resultsCount} תוצאות משחקים`);
+    if (duplicateResults.length > 0) parts.push(`${duplicateResults.length} תוצאות הופיעו פעמיים בקובץ ונשמרו פעם אחת (השורה המאוחרת): ${duplicateResults.join(' · ')}`);
     if (cupInserted > 0) parts.push(`${cupInserted} משחקי גביע חדשים`);
     if (cupStaleSkipped > 0) parts.push(`${cupStaleSkipped} משחקי גביע מעונה קודמת לא יובאו (גיליון הגביע בקובץ עדיין של עונה קודמת)`);
     if (gamesCreated > 0) parts.push(`${gamesCreated} משחקים נוצרו אוטומטית`);
