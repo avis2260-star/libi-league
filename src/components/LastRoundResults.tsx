@@ -12,6 +12,7 @@ import { makeNameResolver } from '@/lib/team-name-resolver';
 import { getCurrentSeason } from '@/lib/current-season';
 import { getSeasonSchedule } from '@/lib/season-schedule';
 import { roundDatesForSeason } from '@/lib/schedule-format';
+import { roundLeaders, type Leader, type RoundLeaders, type RoundStatLine } from '@/lib/round-leaders';
 
 type ResultRow = {
   round: number;
@@ -187,6 +188,111 @@ function GameCard({
   );
 }
 
+// ── Round leaders (points / 3-pointers / fouls) ──────────────────────────
+// From the player stat lines of the round's games. Ties share the card
+// (first two names, then "+N"); a category with no values is left out.
+const MAX_TIED = 5; // tied leaders listed by name on a card
+
+function RoundLeadersStrip({
+  leaders, teamById, T, en, gamesWithStats, gamesInRound,
+}: {
+  leaders: RoundLeaders;
+  teamById: Map<string, { id: string; name: string; logo_url: string | null }>;
+  T: (he: string) => string;
+  en: boolean;
+  gamesWithStats: number;
+  gamesInRound: number;
+}) {
+  const cards: { key: string; icon: string; label: string; unit: string; leader: Leader; tone: string }[] = [
+    { key: 'pts', icon: '🏀', label: T('מוביל הנקודות'), unit: T('נק׳'), leader: leaders.points, tone: 'text-orange-400' },
+    { key: '3pt', icon: '🎯', label: T('מוביל השלשות'), unit: T('שלשות'), leader: leaders.threes, tone: 'text-[#e0c97a]' },
+    { key: 'pf', icon: '⚠️', label: T('מוביל העבירות'), unit: T('עבירות'), leader: leaders.fouls, tone: 'text-red-400' },
+  ];
+  const shown = cards.filter((c) => c.leader);
+  const partial = gamesWithStats > 0 && gamesWithStats < gamesInRound;
+
+  return (
+    <div className="mb-5 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3">
+      <div className="mb-2.5 flex flex-wrap items-baseline gap-x-2 px-1">
+        <h3 className="text-sm font-black text-[#e0c97a] font-heading">🏆 {T('מובילי המחזור')}</h3>
+        {partial && (
+          <span className="text-[11px] font-bold text-[#5a7a9a]">
+            {en
+              ? `based on ${gamesWithStats} of ${gamesInRound} games with stats`
+              : `לפי ${gamesWithStats} מתוך ${gamesInRound} משחקים עם סטטיסטיקה`}
+          </span>
+        )}
+      </div>
+      <div className={`grid grid-cols-1 gap-2 ${shown.length === 3 ? 'sm:grid-cols-3' : shown.length === 2 ? 'sm:grid-cols-2' : ''}`}>
+        {shown.map(({ key, icon, label, unit, leader, tone }) => {
+          const players = leader!.players;
+          const tied = players.length > 1;
+          const teamOf = (teamId: string | null) => (teamId ? teamById.get(teamId) : undefined);
+          // One leader: their photo, else their team's logo. A tie: the
+          // category icon — one player's picture would credit one team.
+          const first = players[0];
+          const img = tied ? null : first.photo_url ?? teamOf(first.team_id)?.logo_url ?? null;
+          // A tie lists every tied player with their team (up to MAX_TIED;
+          // any beyond that are named in the "+N" tooltip).
+          const listed = players.slice(0, MAX_TIED);
+          const extra = players.length - listed.length;
+          const hidden = players.slice(listed.length)
+            .map((pl) => `${pl.name}${teamOf(pl.team_id) ? ` (${T(teamOf(pl.team_id)!.name)})` : ''}`)
+            .join(', ');
+          return (
+            <div key={key} className={`flex gap-3 rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2.5 ${tied ? 'items-start' : 'items-center'}`}>
+              {img ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={img} alt={first.name} className="h-11 w-11 shrink-0 rounded-full border border-white/10 object-cover" />
+              ) : (
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#1a2e45] text-lg">{icon}</div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-bold text-[#8aaac8]">
+                  {icon} {label}
+                  {tied && <span className="ms-1 text-[#5a7a9a]">· {T('שוויון')} ({players.length})</span>}
+                </p>
+                {tied ? (
+                  <ul className="mt-1 space-y-1">
+                    {listed.map((pl) => (
+                      <li key={pl.player_id} className="flex flex-wrap items-baseline gap-x-1.5 leading-tight">
+                        <Link href={`/players/${pl.player_id}`} className="text-sm font-black text-white font-heading hover:text-orange-400 transition-colors">
+                          {pl.name}
+                        </Link>
+                        {teamOf(pl.team_id) && (
+                          <span className="text-[11px] font-bold text-[#5a7a9a]">{T(teamOf(pl.team_id)!.name)}</span>
+                        )}
+                      </li>
+                    ))}
+                    {extra > 0 && (
+                      <li className="text-[11px] font-bold text-[#5a7a9a] cursor-help" title={hidden}>
+                        <span dir="ltr">+{extra}</span> {T('נוספים')}
+                      </li>
+                    )}
+                  </ul>
+                ) : (
+                  <>
+                    <p className="break-words text-sm font-black leading-tight text-white font-heading">
+                      <Link href={`/players/${first.player_id}`} className="hover:text-orange-400 transition-colors">{first.name}</Link>
+                    </p>
+                    {teamOf(first.team_id) && (
+                      <p className="truncate text-[11px] font-bold text-[#5a7a9a]">{T(teamOf(first.team_id)!.name)}</p>
+                    )}
+                  </>
+                )}
+              </div>
+              <div className="shrink-0 text-center">
+                <p className={`font-stats text-2xl font-black leading-none tabular-nums ${tone}`}>{leader!.value}</p>
+                <p className="mt-0.5 text-[10px] font-bold text-[#8aaac8]">{unit}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ── Section ──────────────────────────────────────────────────────────────
 export default async function LastRoundResults() {
   const season = await getCurrentSeason();
@@ -263,6 +369,8 @@ export default async function LastRoundResults() {
   const pairOf = (home: string, away: string) => `${lcNorm(resolveName(home))}|${lcNorm(resolveName(away))}`;
   const roundPairs = new Set(roundGames.map((g) => pairOf(g.home_team, g.away_team)));
   const statsPairs = new Set<string>();
+  const playerStatPairs = new Set<string>(); // games with player stat lines (leaders)
+  const statLines: RoundStatLine[] = [];
   try {
     type StatGameRow = {
       id: string;
@@ -281,17 +389,33 @@ export default async function LastRoundResults() {
     if (pairById.size > 0) {
       const { data: statRows } = await supabaseAdmin
         .from('game_stats')
-        .select('game_id')
+        .select('game_id,player_id,points,three_pointers,fouls,player:players(id,name,team_id,photo_url)')
         .eq('season', season)
         .in('game_id', [...pairById.keys()])
         .or('points.gt.0,three_pointers.gt.0,fouls.gt.0');
-      for (const r of (statRows ?? []) as { game_id: string }[]) {
+      type StatRow = {
+        game_id: string; player_id: string;
+        points: number | null; three_pointers: number | null; fouls: number | null;
+        player: { id: string; name: string; team_id: string | null; photo_url: string | null }
+              | { id: string; name: string; team_id: string | null; photo_url: string | null }[] | null;
+      };
+      for (const r of (statRows ?? []) as unknown as StatRow[]) {
         const pair = pairById.get(r.game_id);
-        if (pair) statsPairs.add(pair);
+        if (!pair) continue;
+        statsPairs.add(pair);
+        playerStatPairs.add(pair);
+        const pl = Array.isArray(r.player) ? r.player[0] : r.player;
+        if (!pl) continue;
+        statLines.push({
+          player_id: pl.id, name: pl.name, team_id: pl.team_id, photo_url: pl.photo_url,
+          points: r.points ?? 0, three_pointers: r.three_pointers ?? 0, fouls: r.fouls ?? 0,
+        });
       }
     }
   } catch { /* stats are a bonus — the results still show */ }
   const hasStatsFor = (g: ResultRow) => statsPairs.has(pairOf(g.home_team, g.away_team));
+  const leaders = roundLeaders(statLines);
+  const teamById = new Map(teams.map((t) => [t.id, t]));
 
   const videoUrlFor = (g: ResultRow): string | null =>
     videoByPair.get(`${lcNorm(resolveName(g.home_team))}|${lcNorm(resolveName(g.away_team))}`) ??
@@ -322,6 +446,17 @@ export default async function LastRoundResults() {
           {T('כל התוצאות ←')}
         </Link>
       </div>
+
+      {(leaders.points || leaders.threes || leaders.fouls) && (
+        <RoundLeadersStrip
+          leaders={leaders}
+          teamById={teamById}
+          T={T}
+          en={lang === 'en'}
+          gamesWithStats={playerStatPairs.size}
+          gamesInRound={roundGames.length}
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {south.length > 0 && (
