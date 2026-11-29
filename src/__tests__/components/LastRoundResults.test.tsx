@@ -34,7 +34,14 @@ const gameRow = (id: string, home: string, away: string, quarters = false) => ({
   home_quarters: quarters ? [20, 20, 20, 27] : null, away_quarters: quarters ? [15, 15, 20, 20] : null,
 });
 
+const DEFAULT_STATS = [
+  { game_id: 'g1', player_id: 'p1', points: 24, three_pointers: 2, fouls: 3, player: { id: 'p1', name: 'יוסי כהן', team_id: 't0', photo_url: null } },
+  { game_id: 'g1', player_id: 'p2', points: 15, three_pointers: 4, fouls: 5, player: { id: 'p2', name: 'דני לוי', team_id: 't1', photo_url: null } },
+];
+let statRowsData: unknown[] = DEFAULT_STATS;
+
 beforeEach(() => {
+  statRowsData = DEFAULT_STATS;
   fromMock.mockImplementation((table: string) => {
     if (table === 'game_results') {
       return queryResult({
@@ -62,15 +69,7 @@ beforeEach(() => {
         }).then(res, rej);
       return b;
     }
-    if (table === 'game_stats') {
-      return queryResult({
-        data: [
-          { game_id: 'g1', player_id: 'p1', points: 24, three_pointers: 2, fouls: 3, player: { id: 'p1', name: 'יוסי כהן', team_id: 't0', photo_url: null } },
-          { game_id: 'g1', player_id: 'p2', points: 15, three_pointers: 4, fouls: 5, player: { id: 'p2', name: 'דני לוי', team_id: 't1', photo_url: null } },
-        ],
-        error: null,
-      });
-    }
+    if (table === 'game_stats') return queryResult({ data: statRowsData, error: null });
     return queryResult({ data: [], error: null });
   });
 });
@@ -102,5 +101,26 @@ describe('LastRoundResults — round leaders', () => {
     expect(card('🎯 מוביל השלשות')).toHaveTextContent('4');
     expect(card('⚠️ מוביל העבירות')).toHaveTextContent('דני לוי');
     expect(screen.getAllByRole('link', { name: 'יוסי כהן' })[0]).toHaveAttribute('href', '/players/p1');
+  });
+});
+
+describe('LastRoundResults — tied leaders', () => {
+  it("shows each tied player's team and marks the tie", async () => {
+    statRowsData = [
+      { game_id: 'g1', player_id: 'p1', points: 20, three_pointers: 0, fouls: 5, player: { id: 'p1', name: 'ברוך אבבה', team_id: 't0', photo_url: 'https://x/p1.jpg' } },
+      { game_id: 'g1', player_id: 'p2', points: 18, three_pointers: 0, fouls: 5, player: { id: 'p2', name: 'יושיעה מקראי', team_id: 't1', photo_url: null } },
+      { game_id: 'g1', player_id: 'p3', points: 10, three_pointers: 0, fouls: 5, player: { id: 'p3', name: 'שחקן שלישי', team_id: 't2', photo_url: null } },
+    ];
+    render(await LastRoundResults());
+    const card = screen.getByText(/מוביל העבירות/).closest('div.flex.items-center') as HTMLElement;
+    expect(card).toHaveTextContent('שוויון');
+    expect(card).toHaveTextContent('ברוך אבבה');
+    expect(card).toHaveTextContent('יושיעה מקראי');
+    // the teams of the two listed players, in the same order (not hidden for a tie)
+    expect(card).toHaveTextContent('ידרסל חדרה · חולון');
+    // the third tied player is behind "+1", named in its tooltip
+    expect(card.querySelector('[title]')).toHaveAttribute('title', 'שחקן שלישי (ראשון גפן לציון)');
+    // a tie shows the category icon, not one player's photo
+    expect(card.querySelector('img')).toBeNull();
   });
 });
