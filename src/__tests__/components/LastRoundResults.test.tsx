@@ -62,7 +62,15 @@ beforeEach(() => {
         }).then(res, rej);
       return b;
     }
-    if (table === 'game_stats') return queryResult({ data: [{ game_id: 'g1' }], error: null });
+    if (table === 'game_stats') {
+      return queryResult({
+        data: [
+          { game_id: 'g1', player_id: 'p1', points: 24, three_pointers: 2, fouls: 3, player: { id: 'p1', name: 'יוסי כהן', team_id: 't0', photo_url: null } },
+          { game_id: 'g1', player_id: 'p2', points: 15, three_pointers: 4, fouls: 5, player: { id: 'p2', name: 'דני לוי', team_id: 't1', photo_url: null } },
+        ],
+        error: null,
+      });
+    }
     return queryResult({ data: [], error: null });
   });
 });
@@ -72,9 +80,27 @@ describe('LastRoundResults — stats icon', () => {
     render(await LastRoundResults());
     expect(screen.getAllByText(/📊/)).toHaveLength(2);
 
-    const linkOf = (team: string) => screen.getByText(team).closest('a')!;
+    // the game card's link (a team name can also appear in the leaders strip)
+    const linkOf = (team: string) =>
+      screen.getAllByText(team).map((e) => e.closest('a')).find((a) => a?.getAttribute('href')?.startsWith('/games'))!;
     expect(linkOf('ידרסל חדרה')).toHaveAttribute('href', `/games/4/${encodeURIComponent('ידרסל חדרה')}#box-score`);
     expect(linkOf('ראשון גפן לציון')).toHaveAttribute('href', `/games/4/${encodeURIComponent('ראשון גפן לציון')}#box-score`);
     expect(linkOf('גוטלמן השרון')).toHaveAttribute('href', `/games/4/${encodeURIComponent('גוטלמן השרון')}`);
+  });
+});
+
+describe('LastRoundResults — round leaders', () => {
+  it('shows the leaders in points, 3-pointers and fouls, with how many games they come from', async () => {
+    render(await LastRoundResults());
+    expect(screen.getByText('🏆 מובילי המחזור')).toBeInTheDocument();
+    expect(screen.getByText('לפי 1 מתוך 3 משחקים עם סטטיסטיקה')).toBeInTheDocument();
+
+    const card = (label: string) => screen.getByText(label).closest('div.flex.items-center') as HTMLElement;
+    expect(card('🏀 מוביל הנקודות')).toHaveTextContent('יוסי כהן');
+    expect(card('🏀 מוביל הנקודות')).toHaveTextContent('24');
+    expect(card('🎯 מוביל השלשות')).toHaveTextContent('דני לוי');
+    expect(card('🎯 מוביל השלשות')).toHaveTextContent('4');
+    expect(card('⚠️ מוביל העבירות')).toHaveTextContent('דני לוי');
+    expect(screen.getAllByRole('link', { name: 'יוסי כהן' })[0]).toHaveAttribute('href', '/players/p1');
   });
 });
