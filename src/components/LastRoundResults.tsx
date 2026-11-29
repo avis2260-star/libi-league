@@ -191,6 +191,8 @@ function GameCard({
 // ── Round leaders (points / 3-pointers / fouls) ──────────────────────────
 // From the player stat lines of the round's games. Ties share the card
 // (first two names, then "+N"); a category with no values is left out.
+const MAX_TIED = 5; // tied leaders listed by name on a card
+
 function RoundLeadersStrip({
   leaders, teamById, T, en, gamesWithStats, gamesInRound,
 }: {
@@ -224,21 +226,21 @@ function RoundLeadersStrip({
       <div className={`grid grid-cols-1 gap-2 ${shown.length === 3 ? 'sm:grid-cols-3' : shown.length === 2 ? 'sm:grid-cols-2' : ''}`}>
         {shown.map(({ key, icon, label, unit, leader, tone }) => {
           const players = leader!.players;
-          const shownPlayers = players.slice(0, 2);
           const tied = players.length > 1;
           const teamOf = (teamId: string | null) => (teamId ? teamById.get(teamId) : undefined);
           // One leader: their photo, else their team's logo. A tie: the
           // category icon — one player's picture would credit one team.
           const first = players[0];
           const img = tied ? null : first.photo_url ?? teamOf(first.team_id)?.logo_url ?? null;
-          // The listed players' teams, in the same order as the names (once if shared).
-          const teamNames = [...new Set(shownPlayers.map((pl) => teamOf(pl.team_id)?.name).filter((n): n is string => !!n))];
-          const extra = players.length - shownPlayers.length;
-          const hidden = players.slice(shownPlayers.length)
+          // A tie lists every tied player with their team (up to MAX_TIED;
+          // any beyond that are named in the "+N" tooltip).
+          const listed = players.slice(0, MAX_TIED);
+          const extra = players.length - listed.length;
+          const hidden = players.slice(listed.length)
             .map((pl) => `${pl.name}${teamOf(pl.team_id) ? ` (${T(teamOf(pl.team_id)!.name)})` : ''}`)
             .join(', ');
           return (
-            <div key={key} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2.5">
+            <div key={key} className={`flex gap-3 rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2.5 ${tied ? 'items-start' : 'items-center'}`}>
               {img ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={img} alt={first.name} className="h-11 w-11 shrink-0 rounded-full border border-white/10 object-cover" />
@@ -248,23 +250,35 @@ function RoundLeadersStrip({
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-bold text-[#8aaac8]">
                   {icon} {label}
-                  {tied && <span className="ms-1 text-[#5a7a9a]">· {T('שוויון')}</span>}
+                  {tied && <span className="ms-1 text-[#5a7a9a]">· {T('שוויון')} ({players.length})</span>}
                 </p>
-                <p className="break-words text-sm font-black leading-tight text-white font-heading">
-                  {shownPlayers.map((pl, i) => (
-                    <span key={pl.player_id}>
-                      {i > 0 && <span className="text-[#5a7a9a]"> · </span>}
-                      <Link href={`/players/${pl.player_id}`} className="hover:text-orange-400 transition-colors">{pl.name}</Link>
-                    </span>
-                  ))}
-                  {extra > 0 && (
-                    <span className="text-[#5a7a9a] cursor-help" title={hidden}>
-                      {' '}<span dir="ltr">+{extra}</span>
-                    </span>
-                  )}
-                </p>
-                {teamNames.length > 0 && (
-                  <p className="truncate text-[11px] font-bold text-[#5a7a9a]">{teamNames.map((n) => T(n)).join(' · ')}</p>
+                {tied ? (
+                  <ul className="mt-1 space-y-1">
+                    {listed.map((pl) => (
+                      <li key={pl.player_id} className="flex flex-wrap items-baseline gap-x-1.5 leading-tight">
+                        <Link href={`/players/${pl.player_id}`} className="text-sm font-black text-white font-heading hover:text-orange-400 transition-colors">
+                          {pl.name}
+                        </Link>
+                        {teamOf(pl.team_id) && (
+                          <span className="text-[11px] font-bold text-[#5a7a9a]">{T(teamOf(pl.team_id)!.name)}</span>
+                        )}
+                      </li>
+                    ))}
+                    {extra > 0 && (
+                      <li className="text-[11px] font-bold text-[#5a7a9a] cursor-help" title={hidden}>
+                        <span dir="ltr">+{extra}</span> {T('נוספים')}
+                      </li>
+                    )}
+                  </ul>
+                ) : (
+                  <>
+                    <p className="break-words text-sm font-black leading-tight text-white font-heading">
+                      <Link href={`/players/${first.player_id}`} className="hover:text-orange-400 transition-colors">{first.name}</Link>
+                    </p>
+                    {teamOf(first.team_id) && (
+                      <p className="truncate text-[11px] font-bold text-[#5a7a9a]">{T(teamOf(first.team_id)!.name)}</p>
+                    )}
+                  </>
                 )}
               </div>
               <div className="shrink-0 text-center">

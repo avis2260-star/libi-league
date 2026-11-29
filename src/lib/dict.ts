@@ -211,6 +211,7 @@ export const DICT: Record<string, string> = {
   'קיים סרטון משחק': 'Game video available',
   'סטטיסטיקה': 'Stats',
   'מובילי המחזור': 'Round leaders',
+  'נוספים': 'more',
   'מוביל הנקודות': 'Top scorer',
   'מוביל השלשות': 'Most 3-pointers',
   'מוביל העבירות': 'Most fouls',

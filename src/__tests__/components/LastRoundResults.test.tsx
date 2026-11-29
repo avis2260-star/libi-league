@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 jest.mock('@/lib/supabase-admin', () => ({ supabaseAdmin: { from: jest.fn() } }));
 jest.mock('@/lib/supabase', () => ({ getTeams: jest.fn() }));
@@ -105,22 +105,32 @@ describe('LastRoundResults — round leaders', () => {
 });
 
 describe('LastRoundResults — tied leaders', () => {
-  it("shows each tied player's team and marks the tie", async () => {
-    statRowsData = [
-      { game_id: 'g1', player_id: 'p1', points: 20, three_pointers: 0, fouls: 5, player: { id: 'p1', name: 'ברוך אבבה', team_id: 't0', photo_url: 'https://x/p1.jpg' } },
-      { game_id: 'g1', player_id: 'p2', points: 18, three_pointers: 0, fouls: 5, player: { id: 'p2', name: 'יושיעה מקראי', team_id: 't1', photo_url: null } },
-      { game_id: 'g1', player_id: 'p3', points: 10, three_pointers: 0, fouls: 5, player: { id: 'p3', name: 'שחקן שלישי', team_id: 't2', photo_url: null } },
-    ];
+  const tiedFouls = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      game_id: 'g1', player_id: `p${i}`, points: 20 - i, three_pointers: 0, fouls: 5,
+      player: { id: `p${i}`, name: `שחקן ${i + 1}`, team_id: `t${i % 3}`, photo_url: i === 0 ? 'https://x/p0.jpg' : null },
+    }));
+  const foulsCard = () => screen.getByText(/מוביל העבירות/).closest('div.flex') as HTMLElement;
+
+  it('lists every tied player with their own team', async () => {
+    statRowsData = tiedFouls(3);
     render(await LastRoundResults());
-    const card = screen.getByText(/מוביל העבירות/).closest('div.flex.items-center') as HTMLElement;
-    expect(card).toHaveTextContent('שוויון');
-    expect(card).toHaveTextContent('ברוך אבבה');
-    expect(card).toHaveTextContent('יושיעה מקראי');
-    // the teams of the two listed players, in the same order (not hidden for a tie)
-    expect(card).toHaveTextContent('ידרסל חדרה · חולון');
-    // the third tied player is behind "+1", named in its tooltip
-    expect(card.querySelector('[title]')).toHaveAttribute('title', 'שחקן שלישי (ראשון גפן לציון)');
+    const card = foulsCard();
+    expect(card).toHaveTextContent('שוויון (3)');
+    const rows = within(card).getAllByRole('listitem');
+    expect(rows.map((r) => r.textContent)).toEqual([
+      'שחקן 1ידרסל חדרה', 'שחקן 2חולון', 'שחקן 3ראשון גפן לציון',
+    ]);
+    expect(within(card).getByRole('link', { name: 'שחקן 3' })).toHaveAttribute('href', '/players/p2');
     // a tie shows the category icon, not one player's photo
     expect(card.querySelector('img')).toBeNull();
+  });
+
+  it('names the players beyond five in a "+N" tooltip', async () => {
+    statRowsData = tiedFouls(7);
+    render(await LastRoundResults());
+    const card = foulsCard();
+    expect(within(card).getAllByRole('link')).toHaveLength(5);
+    expect(card.querySelector('[title]')).toHaveAttribute('title', 'שחקן 6 (ראשון גפן לציון), שחקן 7 (ידרסל חדרה)');
   });
 });
