@@ -1,4 +1,4 @@
-import { savedLocations, filterLocations, locationKey } from '@/lib/saved-locations';
+import { savedLocations, filterLocations, locationKey, withLocation } from '@/lib/saved-locations';
 
 const rows = (...locs: (string | null)[]) => locs.map((location) => ({ location }));
 
@@ -32,5 +32,18 @@ describe('filterLocations', () => {
   });
   it('keys ignore case and punctuation', () => {
     expect(locationKey(' Hall - A ')).toBe(locationKey('hall a'));
+  });
+});
+
+describe('withLocation', () => {
+  const list = ['אולם רמות, בת-ים'];
+  it('adds a newly saved place', () => {
+    expect(withLocation(list, '  היכל  הספורט נתניה ')).toEqual(['אולם רמות, בת-ים', 'היכל הספורט נתניה']);
+  });
+  it('leaves the list alone for a known place, an empty one or TBD', () => {
+    expect(withLocation(list, 'אולם רמות בת ים')).toBe(list);
+    expect(withLocation(list, '')).toBe(list);
+    expect(withLocation(list, null)).toBe(list);
+    expect(withLocation(list, 'TBD')).toBe(list);
   });
 });

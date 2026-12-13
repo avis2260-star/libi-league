@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 jest.mock('@/app/admin/actions', () => ({
@@ -212,5 +212,34 @@ describe('CupTab — round date is only saved on apply', () => {
       game({ id: 'g2', game_number: 2, home_team: 'קבוצה 3', away_team: 'קבוצה 4', date: '2026-12-05' }),
     ]);
     expect(screen.queryByText(/לא נשמר|בלי תאריך/)).not.toBeInTheDocument();
+  });
+});
+
+describe('CupTab — saved locations in the game editor', () => {
+  it('offers the saved locations, and a new one joins the list once the game is saved', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true }) }) as unknown as typeof fetch;
+    render(
+      <CupTab
+        season="2026-2027" teamIds={[]} teams={teams} rostersByTeam={{}} cupStats={[]}
+        locations={['אולם רמות, בת-ים', 'היכל הספורט נתניה']}
+        games={[game({ home_team: 'קבוצה 1', away_team: 'קבוצה 2' })]}
+      />,
+    );
+    await userEvent.click(screen.getByTitle('ערוך'));
+    const field = screen.getByPlaceholderText('בחר מיקום שמור או הקלד כתובת חדשה');
+    await userEvent.click(field);
+    const savedOptions = () => within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent);
+    expect(savedOptions()).toEqual(['אולם רמות, בת-ים', 'היכל הספורט נתניה']);
+
+    await userEvent.type(field, 'אולם חדש, חולון');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'שמור' }));
+    const body = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body);
+    expect(body.location).toBe('אולם חדש, חולון');
+
+    // edit again: the new address is now in the list
+    await userEvent.click(await screen.findByTitle('ערוך'));
+    await userEvent.click(screen.getByRole('button', { name: 'הצג מיקומים שמורים' }));
+    expect(savedOptions()).toContain('אולם חדש, חולון');
   });
 });

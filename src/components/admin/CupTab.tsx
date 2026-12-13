@@ -5,6 +5,8 @@ import { saveCupSetting, upsertCupGameStat, saveCupGameQuarters, startCupTournam
 import { CUP_ROUNDS, isPlaceholderTeam, cupGameTime, type CupRoundName } from '@/lib/cup-settings';
 import { DELAY_NOTE_MAX, DELAY_NOTE_PRESETS } from '@/lib/delay-note';
 import GameStatsEditor, { type RosterPlayer } from '@/components/admin/GameStatsEditor';
+import LocationCombobox from '@/components/admin/LocationCombobox';
+import { withLocation } from '@/lib/saved-locations';
 
 type Team = { id: string; name: string };
 
@@ -60,9 +62,12 @@ type Props = {
   games: CupGame[];    // existing cup_games rows
   rostersByTeam: Record<string, RosterPlayer[]>;  // team-name → roster
   cupStats: CupStatRow[];                         // existing per-game stats
+  locations?: string[];                           // locations already used on games
 };
 
-export default function CupTab({ season, teamIds: tInit, teams, games: gInit, rostersByTeam, cupStats }: Props) {
+export default function CupTab({ season, teamIds: tInit, teams, games: gInit, rostersByTeam, cupStats, locations: locInit = [] }: Props) {
+  // Saved locations; a new one joins as soon as its game is saved.
+  const [locations, setLocations] = useState<string[]>(locInit);
   // ── Section A — participating teams ────────────────────────────────────
   const [selected, setSelected] = useState<Set<string>>(new Set(tInit));
   const [savedTeams, setSavedTeams] = useState<string[]>(tInit);
@@ -199,6 +204,7 @@ export default function CupTab({ season, teamIds: tInit, teams, games: gInit, ro
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'שגיאה');
       setGames(prev => prev.map(g => g.id === editDraft.id ? editDraft : g));
+      setLocations(prev => withLocation(prev, editDraft.location));
       setEditingId(null);
       setEditDraft(null);
       flash('✓ נשמר', true);
@@ -567,6 +573,7 @@ export default function CupTab({ season, teamIds: tInit, teams, games: gInit, ro
                       onDelete={() => deleteGame(g.id)}
                       statsOpen={statsOpenId === g.id}
                       onToggleStats={() => setStatsOpenId(prev => prev === g.id ? null : g.id)}
+                      locations={locations}
                     />
                     {statsOpenId === g.id && (
                       <div className="rounded-xl border border-orange-500/20 bg-orange-500/[0.03] p-3 space-y-3">
@@ -719,7 +726,7 @@ function CupStatsExcelTools({
 // ── Single game row (display + inline edit) ───────────────────────────────
 function GameRow({
   game, teams, isEditing, isBusy, draft, onDraft, onStartEdit, onCancelEdit, onSave, onDelete,
-  statsOpen, onToggleStats,
+  statsOpen, onToggleStats, locations = [],
 }: {
   game: CupGame;
   teams: Team[];
@@ -733,6 +740,7 @@ function GameRow({
   onDelete: () => void;
   statsOpen: boolean;
   onToggleStats: () => void;
+  locations?: string[];
 }) {
   if (isEditing && draft) {
     return (
@@ -799,12 +807,13 @@ function GameRow({
         {/* Location — full-width row */}
         <div className="flex items-center gap-2 text-sm">
           <span className="text-[#5a7a9a] text-base">📍</span>
-          <input
-            type="text"
+          <LocationCombobox
+            className="flex-1 min-w-0"
             value={draft.location ?? ''}
-            onChange={(e) => onDraft({ ...draft, location: e.target.value || null })}
-            placeholder="מיקום המשחק (אולם / כתובת)"
-            className="flex-1 rounded-md border border-white/[0.1] bg-[#0a1525] px-3 py-1.5 text-sm text-white placeholder:text-[#3a5a7a] focus:border-orange-500/40 focus:outline-none"
+            onChange={(v) => onDraft({ ...draft, location: v || null })}
+            options={locations}
+            placeholder={locations.length ? 'בחר מיקום שמור או הקלד כתובת חדשה' : 'מיקום המשחק (אולם / כתובת)'}
+            inputClassName="w-full rounded-md border border-white/[0.1] bg-[#0a1525] px-3 py-1.5 text-sm text-white placeholder:text-[#3a5a7a] focus:border-orange-500/40 focus:outline-none"
           />
         </div>
         {/* Video URL — full-width row */}
