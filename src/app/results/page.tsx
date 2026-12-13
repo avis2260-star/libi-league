@@ -8,6 +8,7 @@ import SeasonPicker from '@/components/SeasonPicker';
 import { getSeasonSchedule } from '@/lib/season-schedule';
 import { roundDatesForSeason } from '@/lib/schedule-format';
 import ArchiveBanner from '@/components/ArchiveBanner';
+import { seasonBoxScoreKeys } from '@/lib/box-score-games';
 
 async function getResults(season: string): Promise<GameResult[]> {
   try {
@@ -66,6 +67,8 @@ export default async function ResultsPage({
   // Resolve every cached game_results row name through the admin Teams
   // tab so renames there propagate to the Results page immediately.
   const resolveName = makeNameResolver((teamRows ?? []) as { id: string; name: string }[]);
+  // Which games have a box score — their cards get the 📊 tag.
+  const boxScoreKeys = await seasonBoxScoreKeys(viewing, resolveName);
   const gamesResolved: GameResult[] = games.map((g) => ({
     ...g,
     home: resolveName(g.home),
@@ -82,6 +85,7 @@ export default async function ResultsPage({
         games={gamesResolved}
         logos={logos}
         roundDates={roundDatesForSeason(viewing, schedule)}
+        boxScoreKeys={boxScoreKeys}
         archiveSeason={isArchive ? viewing : undefined}
       />
     </div>

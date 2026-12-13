@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { type GameResult } from '@/lib/league-data';
 import { useLang } from '@/components/TranslationProvider';
+import { boxScoreKey } from '@/lib/box-score-key';
 
 function normName(n: string) {
   return n.replace(/["""״'']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -30,7 +31,11 @@ function TeamLogo({ name, logos }: { name: string; logos: Record<string, string>
 const isTechniScore = (sh: number, sa: number) =>
   (sh === 20 && sa === 0) || (sh === 0 && sa === 20);
 
-function GameCard({ game, logos, t, linkQuery }: { game: GameResult; logos: Record<string, string>; t: (he: string) => string; linkQuery: string }) {
+function GameCard({ game, logos, t, linkQuery, hasStats = false }: {
+  game: GameResult; logos: Record<string, string>; t: (he: string) => string; linkQuery: string;
+  /** The game has a box score (player stats or a quarter breakdown). */
+  hasStats?: boolean;
+}) {
   const homeWins     = game.sh > game.sa;
   const awayWins     = game.sa > game.sh;
   const techni       = !!game.techni || isTechniScore(game.sh, game.sa);
@@ -41,7 +46,8 @@ function GameCard({ game, logos, t, linkQuery }: { game: GameResult; logos: Reco
 
   return (
     <Link
-      href={`/games/${game.round}/${encodeURIComponent(game.home)}${linkQuery}`}
+      href={`/games/${game.round}/${encodeURIComponent(game.home)}${linkQuery}${hasStats ? '#box-score' : ''}`}
+      title={hasStats ? t('קיים גיליון סטטיסטיקה למשחק') : undefined}
       className="group grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3 py-2.5 transition hover:-translate-y-0.5 hover:border-orange-500/40 hover:bg-orange-500/[0.04] cursor-pointer"
     >
       {/* Home */}
@@ -63,6 +69,14 @@ function GameCard({ game, logos, t, linkQuery }: { game: GameResult; logos: Reco
           <span className={`font-stats text-2xl font-black ${!homeWins ? 'text-orange-400' : 'text-[#8aaac8]'}`}>{game.sa}</span>
         </div>
         {techni && <p className="mt-0.5 text-[8px] font-bold tracking-wide text-red-400">{t('טכני *')}</p>}
+        {hasStats && (
+          <p
+            className="mt-1 inline-flex items-center gap-0.5 whitespace-nowrap rounded bg-orange-500/15 px-1.5 py-px text-[10px] font-black text-orange-300 transition-colors group-hover:bg-orange-500/25"
+            aria-label={t('קיים גיליון סטטיסטיקה למשחק')}
+          >
+            📊 {t('סטטיסטיקה')}
+          </p>
+        )}
       </div>
 
       {/* Away */}
@@ -92,6 +106,7 @@ export default function ResultsContent({
   logos,
   roundDates,
   archiveSeason,
+  boxScoreKeys = [],
 }: {
   games: GameResult[];
   logos: Record<string, string>;
@@ -99,9 +114,12 @@ export default function ResultsContent({
   roundDates: Record<number, string>;
   // Set when viewing an archived season, so game links open that season.
   archiveSeason?: string;
+  // Matchups (boxScoreKey of home|away) whose game has a box score.
+  boxScoreKeys?: string[];
 }) {
   const linkQuery = archiveSeason ? `?season=${encodeURIComponent(archiveSeason)}` : '';
   const { t, lang } = useLang();
+  const withStats = useMemo(() => new Set(boxScoreKeys), [boxScoreKeys]);
   const ROUNDS = [...new Set(games.map((g) => g.round))].sort((a, b) => b - a);
 
   const [activeRound, setActiveRound]       = useState<number | null>(null);
@@ -191,7 +209,9 @@ export default function ResultsContent({
               <span className="text-sm font-black text-[#8aaac8]">{grouped[r].length} {lang === 'en' ? 'games' : 'משחקים'}</span>
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {grouped[r].map((g, i) => <GameCard key={i} game={g} logos={logos} t={t} linkQuery={linkQuery} />)}
+              {grouped[r].map((g, i) => (
+                <GameCard key={i} game={g} logos={logos} t={t} linkQuery={linkQuery} hasStats={withStats.has(boxScoreKey(g.home, g.away))} />
+              ))}
             </div>
           </div>
         ))
