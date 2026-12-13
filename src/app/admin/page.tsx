@@ -41,6 +41,22 @@ import AboutTab from '@/components/admin/AboutTab';
 import AccessibilityTab from '@/components/admin/AccessibilityTab';
 import HallOfFameTab from '@/components/admin/HallOfFameTab';
 import type { GameWithTeams, Team } from '@/types';
+import { savedLocations } from '@/lib/saved-locations';
+
+// Every location already entered on a game — league, cup and playoff, all
+// seasons (the venues repeat) — for the games tab's location picker.
+async function getSavedLocations(): Promise<string[]> {
+  const read = async (table: string) => {
+    try {
+      const { data } = await supabaseAdmin.from(table).select('location').not('location', 'is', null);
+      return (data ?? []) as { location: string | null }[];
+    } catch {
+      return [];
+    }
+  };
+  const [games, cup, playoff] = await Promise.all([read('games'), read('cup_games'), read('playoff_games')]);
+  return savedLocations([...games, ...cup, ...playoff]);
+}
 
 async function getAllGames(season: string): Promise<GameWithTeams[]> {
   const { data, error } = await supabaseAdmin
@@ -547,7 +563,7 @@ export default async function AdminPage({
         </div>
       )}
 
-      {tab === 'games'         && <GamesTab games={allGamesSorted} />}
+      {tab === 'games'         && <GamesTab games={allGamesSorted} locations={await getSavedLocations()} />}
       {tab === 'teams'         && <TeamsTab teams={teamsForTab} />}
       {tab === 'boxscore'      && <BoxScoreTab games={games} initialGameId={gameId} />}
       {tab === 'media'         && <MediaTab games={games} />}

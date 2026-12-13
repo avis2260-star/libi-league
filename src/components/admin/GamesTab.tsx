@@ -5,6 +5,7 @@ import { updateGameScore, updateGameDetails, resetAllGameDetails, setGameDelayed
 import { DELAY_NOTE_MAX, DELAY_NOTE_PRESETS } from '@/lib/delay-note';
 import type { GameStatus, GameWithTeams } from '@/types';
 import BulkImportButton from './BulkImportButton';
+import LocationCombobox from './LocationCombobox';
 import { LIBI_SCHEDULE } from '@/lib/libi-schedule';
 
 const STATUS_OPTIONS: GameStatus[] = ['Scheduled', 'Live', 'Finished'];
@@ -82,6 +83,8 @@ function getRoundForGame(game: GameWithTeams): number {
 
 interface Props {
   games: GameWithTeams[];
+  /** Locations already used on games — offered in each game's location field. */
+  locations?: string[];
 }
 
 // ── Reset All button ──────────────────────────────────────────────────────────
@@ -130,7 +133,7 @@ function ResetAllButton() {
 }
 
 // ── Main tab ──────────────────────────────────────────────────────────────────
-export default function GamesTab({ games }: Props) {
+export default function GamesTab({ games, locations = [] }: Props) {
   // Group games by round number
   const roundMap = new Map<number, GameWithTeams[]>();
   for (const g of games) {
@@ -218,6 +221,7 @@ export default function GamesTab({ games }: Props) {
               key={`up-${round}`}
               round={round}
               games={roundMap.get(round)!}
+              locations={locations}
               defaultOpen={false}
               isActive={round === activeRound}
             />
@@ -236,6 +240,7 @@ export default function GamesTab({ games }: Props) {
               key={`past-${round}`}
               round={round}
               games={roundMap.get(round)!}
+              locations={locations}
               defaultOpen={false}
               isActive={false}
             />
@@ -272,12 +277,13 @@ function SectionHeader({
 
 // ── Round collapsible section ─────────────────────────────────────────────────
 function RoundSection({
-  round, games, defaultOpen, isActive,
+  round, games, defaultOpen, isActive, locations,
 }: {
   round: number;
   games: GameWithTeams[];
   defaultOpen: boolean;
   isActive: boolean;
+  locations: string[];
 }) {
   const [open, setOpen] = useState(defaultOpen);
 
@@ -338,7 +344,7 @@ function RoundSection({
       {open && (
         <div className="border-t border-gray-800/60 divide-y divide-gray-800/60">
           {games.map(game => (
-            <GameScoreCard key={game.id} game={game} />
+            <GameScoreCard key={game.id} game={game} locations={locations} />
           ))}
         </div>
       )}
@@ -347,7 +353,7 @@ function RoundSection({
 }
 
 // ── Per-game card ─────────────────────────────────────────────────────────────
-function GameScoreCard({ game }: { game: GameWithTeams }) {
+function GameScoreCard({ game, locations = [] }: { game: GameWithTeams; locations?: string[] }) {
   const [open, setOpen] = useState(false);
   const [homeScore, setHomeScore] = useState(String(game.home_score));
   const [awayScore, setAwayScore] = useState(String(game.away_score));
@@ -586,12 +592,12 @@ function GameScoreCard({ game }: { game: GameWithTeams }) {
             </div>
             <div>
               <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">Location</p>
-              <input
-                type="text"
-                value={location}
-                onChange={e => setLocation(e.target.value)}
-                placeholder="e.g. Arena name"
-                className="h-11 w-full rounded-xl border border-gray-700 bg-gray-900 px-3 text-sm text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+              <LocationCombobox
+                value={location === 'TBD' ? '' : location}
+                onChange={setLocation}
+                options={locations}
+                placeholder={locations.length ? 'בחר מיקום שמור או הקלד כתובת חדשה' : 'e.g. Arena name'}
+                inputClassName="h-11 w-full rounded-xl border border-gray-700 bg-gray-900 px-3 text-sm text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
               />
             </div>
           </div>
