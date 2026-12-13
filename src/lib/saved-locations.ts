@@ -43,3 +43,11 @@ export function filterLocations(options: string[], query: string): string[] {
   if (!q) return options;
   return options.filter((o) => locationKey(o).includes(q));
 }
+
+/** The list plus a just-saved location, if it's a new place (else unchanged). */
+export function withLocation(options: string[], saved: string | null | undefined): string[] {
+  const text = cleanLocation(saved);
+  const key = locationKey(text);
+  if (isPlaceholder(key) || options.some((o) => locationKey(o) === key)) return options;
+  return [...options, text];
+}

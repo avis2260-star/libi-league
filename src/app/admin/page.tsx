@@ -44,7 +44,8 @@ import type { GameWithTeams, Team } from '@/types';
 import { savedLocations } from '@/lib/saved-locations';
 
 // Every location already entered on a game — league, cup and playoff, all
-// seasons (the venues repeat) — for the games tab's location picker.
+// seasons (the venues repeat) — for the location pickers in the games, cup
+// and playoff tabs.
 async function getSavedLocations(): Promise<string[]> {
   const read = async (table: string) => {
     try {
@@ -580,8 +581,8 @@ export default async function AdminPage({
       {tab === 'forms'         && <DownloadFormsTab />}
       {tab === 'analytics'     && <AnalyticsTab />}
       {tab === 'rules'         && <RulesTab rules={rules} />}
-      {tab === 'cup'           && <CupTab season={season} teamIds={cupTeamIds} teams={cupTeams} games={cupGames} rostersByTeam={cupRostersByTeam} cupStats={cupStats} />}
-      {tab === 'playoff'       && <PlayoffTab />}
+      {tab === 'cup'           && <CupTab season={season} teamIds={cupTeamIds} teams={cupTeams} games={cupGames} rostersByTeam={cupRostersByTeam} cupStats={cupStats} locations={await getSavedLocations()} />}
+      {tab === 'playoff'       && <PlayoffTab locations={await getSavedLocations()} />}
       {tab === 'submissions'   && <SubmissionsTab submissions={submissions} />}
       {tab === 'gamestats'     && <PerGameStatsTab games={perGameInfos} existingStats={perGameExisting} initialRound={perGameInitialRound} />}
       {tab === 'messages'      && <MessagesTab messages={contactMessages} />}

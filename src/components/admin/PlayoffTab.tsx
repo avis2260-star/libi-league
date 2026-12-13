@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { upsertPlayoffGameStat, savePlayoffGameQuarters } from '@/app/admin/actions';
 import GameStatsEditor, { type RosterPlayer } from '@/components/admin/GameStatsEditor';
 import { winsNeeded, gameNumsFor } from '@/lib/playoff-format';
+import LocationCombobox from '@/components/admin/LocationCombobox';
+import { withLocation } from '@/lib/saved-locations';
 
 interface Series {
   series_number: number;
@@ -106,7 +108,10 @@ function TeamSelect({
   );
 }
 
-export default function PlayoffTab() {
+/** locations: venues already used on games, offered in each game's location field. */
+export default function PlayoffTab({ locations: locInit = [] }: { locations?: string[] } = {}) {
+  // Saved locations; a new one joins as soon as its game is saved.
+  const [locations, setLocations] = useState<string[]>(locInit);
   const [series, setSeries]         = useState<Series[]>([]);
   const [games, setGames]           = useState<Game[]>([]);
   const [northTeams, setNorthTeams] = useState<string[]>([]);
@@ -294,6 +299,7 @@ export default function PlayoffTab() {
         const exists = prev.find(g => g.series_number === sNum && g.game_number === gNum);
         return exists ? prev.map(g => g.series_number === sNum && g.game_number === gNum ? updated : g) : [...prev, updated];
       });
+      setLocations(prev => withLocation(prev, d.loc));
       setMsg({ ok: true, text: `✅ G${gNum} בסדרה ${sNum} נשמר` });
     } else {
       setMsg({ ok: false, text: 'שגיאה בשמירה' });
@@ -496,12 +502,13 @@ export default function PlayoffTab() {
                       {/* Location — full-width row; saved with the rest of the game on ✓ שמור */}
                       <div dir="rtl" className="flex items-center gap-2">
                         <span className="text-gray-500 text-base shrink-0">📍</span>
-                        <input
-                          type="text"
+                        <LocationCombobox
+                          className="flex-1 min-w-0"
                           value={d.loc}
-                          onChange={e => setGD(s.series_number, gNum, { loc: e.target.value })}
-                          placeholder="מיקום המשחק (אולם / כתובת)"
-                          className="flex-1 min-w-0 rounded border border-gray-700 bg-gray-800 px-3 py-1.5 text-xs text-white placeholder:text-gray-600 focus:border-orange-500 focus:outline-none"
+                          onChange={v => setGD(s.series_number, gNum, { loc: v })}
+                          options={locations}
+                          placeholder={locations.length ? 'בחר מיקום שמור או הקלד כתובת חדשה' : 'מיקום המשחק (אולם / כתובת)'}
+                          inputClassName="w-full rounded border border-gray-700 bg-gray-800 px-3 py-1.5 text-xs text-white placeholder:text-gray-600 focus:border-orange-500 focus:outline-none"
                         />
                       </div>
 
