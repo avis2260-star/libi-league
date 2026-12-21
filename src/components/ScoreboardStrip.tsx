@@ -20,7 +20,7 @@ type RosterEntry = { name: string; jersey_number: number | null };
 
 function TeamLogo({ logo, name, size = 'sm' }: { logo: string | null; name: string; size?: 'sm' | 'md' }) {
   const { t } = useLang();
-  const cls = size === 'md' ? 'h-12 w-12 text-sm' : 'h-7 w-7 text-[10px]';
+  const cls = size === 'md' ? 'h-12 w-12 text-sm' : 'h-9 w-9 text-xs';
   return (
     <div className={`${cls} shrink-0 rounded-full border border-white/10 bg-white/[0.05] overflow-hidden flex items-center justify-center`}>
       {logo
@@ -244,25 +244,25 @@ export default function ScoreboardStrip({
           {heDay && (
             <>
               <div className="shrink-0 text-center min-w-[3.5rem]">
-                <p className="text-xs font-black uppercase tracking-widest text-[#8aaac8]">{heDay}</p>
-                <p className="text-sm font-black text-white">{nextDate}</p>
+                <p className="text-xs sm:text-sm font-black uppercase tracking-widest text-[#8aaac8]">{heDay}</p>
+                <p className="text-sm sm:text-base font-black text-white">{nextDate}</p>
               </div>
               <div className="h-6 w-px bg-white/[0.06] shrink-0" />
             </>
           )}
-          <p className="flex-1 text-sm font-black text-[#8aaac8] font-body">{t('מחזור')} <span className="font-stats">{nextRound}</span> · {t('משחקים קרובים')}</p>
+          <p className="flex-1 min-w-0 text-sm sm:text-base font-black text-[#8aaac8] font-body">{t('מחזור')} <span className="font-stats">{nextRound}</span> · {t('משחקים קרובים')}</p>
 
           {/* Scroll arrows */}
           <button
             onClick={() => scroll('right')}
-            className="shrink-0 flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-[#8aaac8] hover:bg-white/[0.08] hover:text-white transition-colors"
+            className="shrink-0 hidden sm:flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-base text-[#8aaac8] hover:bg-white/[0.08] hover:text-white transition-colors"
             aria-label="scroll right"
           >
             ›
           </button>
           <button
             onClick={() => scroll('left')}
-            className="shrink-0 flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-[#8aaac8] hover:bg-white/[0.08] hover:text-white transition-colors"
+            className="shrink-0 hidden sm:flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-base text-[#8aaac8] hover:bg-white/[0.08] hover:text-white transition-colors"
             aria-label="scroll left"
           >
             ‹
@@ -270,7 +270,7 @@ export default function ScoreboardStrip({
 
           <Link
             href={`/games#round-${nextRound}`}
-            className="shrink-0 text-[11px] font-bold text-orange-400 hover:text-orange-300 transition-colors pr-1"
+            className="shrink-0 whitespace-nowrap text-xs sm:text-sm font-bold text-orange-400 hover:text-orange-300 transition-colors pr-1"
           >
             {en ? '← All Games' : '← כל המשחקים'}
           </Link>
@@ -286,42 +286,42 @@ export default function ScoreboardStrip({
             <button
               key={i}
               onClick={() => setActiveGame(g)}
-              className={`relative group shrink-0 w-48 p-3 text-right transition-colors hover:bg-white/[0.04] cursor-pointer ${
+              className={`relative group shrink-0 w-56 p-3.5 text-right transition-colors hover:bg-white/[0.04] cursor-pointer ${
                 i < games.length - 1 ? 'border-l border-white/[0.05]' : ''
               }`}
             >
               {/* Division badge */}
-              <div className={`mb-2.5 flex items-center gap-1 text-[9px] font-bold ${
+              <div className={`mb-3 flex items-center gap-1.5 text-xs font-bold ${
                 g.div === 'North' ? 'text-blue-400' : 'text-orange-400'
               }`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${g.div === 'North' ? 'bg-blue-400' : 'bg-orange-400'}`} />
+                <span className={`h-2 w-2 rounded-full ${g.div === 'North' ? 'bg-blue-400' : 'bg-orange-400'}`} />
                 {g.div === 'North' ? (en ? 'North Division' : 'מחוז צפון') : (en ? 'South Division' : 'מחוז דרום')}
               </div>
 
               {/* Home team */}
               <div className="flex items-center gap-2 mb-1">
                 <TeamLogo logo={g.homeLogo} name={g.home} />
-                <p className="min-w-0 break-words text-xs font-black text-[#e8edf5] group-hover:text-orange-400 transition-colors leading-snug flex-1 font-heading">
+                <p className="min-w-0 break-words text-[15px] font-black text-[#e8edf5] group-hover:text-orange-400 transition-colors leading-snug flex-1 font-heading">
                   {t(g.home)}
                 </p>
               </div>
 
               {/* VS divider */}
-              <div className="my-1.5 flex items-center gap-1.5 pr-9">
+              <div className="my-2 flex items-center gap-1.5 pr-11">
                 <div className="h-px flex-1 bg-white/[0.06]" />
-                <span className="text-[9px] font-black text-[#3a5a7a]">VS</span>
+                <span className="text-[11px] font-black text-[#4a6a8a]">VS</span>
                 <div className="h-px flex-1 bg-white/[0.06]" />
               </div>
 
               {/* Away team */}
               <div className="flex items-center gap-2">
                 <TeamLogo logo={g.awayLogo} name={g.away} />
-                <p className="min-w-0 break-words text-xs font-black text-[#e8edf5] group-hover:text-orange-400 transition-colors leading-snug flex-1 font-heading">
+                <p className="min-w-0 break-words text-[15px] font-black text-[#e8edf5] group-hover:text-orange-400 transition-colors leading-snug flex-1 font-heading">
                   {t(g.away)}
                 </p>
               </div>
 
-              <p className="mt-2 text-xs font-black text-[#8aaac8] font-body">
+              <p className="mt-2.5 text-sm font-black text-[#8aaac8] font-body">
                 <span className="font-stats text-[#c8d8e8]">{nextDate}</span>
                 <span className="mx-1 text-[#3a5a7a]">·</span>
                 <span className="text-orange-400/90 group-hover:text-orange-400 transition-colors">{t('לחץ לפרטים')}</span>
