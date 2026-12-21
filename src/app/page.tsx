@@ -1671,7 +1671,9 @@ export default async function HomePage() {
         ) : (
           <>
             <a href="/teams" className="block hover:opacity-80 transition-opacity">
-              <StatCard value={String(teams.length || 15)} label={T('קבוצות')}        icon="🏀" colorClass="bg-gradient-to-l from-transparent to-orange-500" />
+              {/* Teams in the league now — a withdrawn team (active = false) stays in
+                  the teams table for its history but isn't counted, as on /teams. */}
+              <StatCard value={String(teams.filter((t) => t.active !== false).length)} label={T('קבוצות')}        icon="🏀" colorClass="bg-gradient-to-l from-transparent to-orange-500" />
             </a>
             <a href="/games?filter=finished" className="block hover:opacity-80 transition-opacity">
               <StatCard value={String(gamesPlayed)}   label={T('משחקי ליגה')}    icon="📊" colorClass="bg-gradient-to-l from-transparent to-green-500"  />

@@ -33,7 +33,7 @@ export type DelayedFinishedCard = {
 
 function TeamLogo({ logo, name, size = 'sm' }: { logo: string | null; name: string; size?: 'sm' | 'md' }) {
   const { t } = useLang();
-  const cls = size === 'md' ? 'h-8 w-8 text-[10px]' : 'h-7 w-7 text-[10px]';
+  const cls = size === 'md' ? 'h-9 w-9 text-xs' : 'h-9 w-9 text-xs';
   return (
     <div className={`${cls} shrink-0 rounded-full border border-white/10 bg-white/[0.05] overflow-hidden flex items-center justify-center`}>
       {logo
@@ -79,11 +79,11 @@ export default function DelayedGames({
       {pending.length > 0 && (
         <div className="rounded-xl overflow-hidden border border-amber-500/20 bg-gradient-to-b from-[#1a1405] to-[#0d1a28] mb-4">
           <div className="flex items-center gap-3 border-b border-white/[0.05] px-3 py-2">
-            <p className="flex-1 text-sm font-black text-amber-300/90 font-body">
+            <p className="flex-1 text-base font-black text-amber-300/90 font-body">
               {en ? 'Awaiting make-up' : 'ממתינים להשלמה'}
             </p>
-            <button onClick={() => scroll('right')} className="shrink-0 flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-[#8aaac8] hover:bg-white/[0.08] hover:text-white transition-colors" aria-label="scroll right">›</button>
-            <button onClick={() => scroll('left')} className="shrink-0 flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-[#8aaac8] hover:bg-white/[0.08] hover:text-white transition-colors" aria-label="scroll left">‹</button>
+            <button onClick={() => scroll('right')} className="shrink-0 flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-base text-[#8aaac8] hover:bg-white/[0.08] hover:text-white transition-colors" aria-label="scroll right">›</button>
+            <button onClick={() => scroll('left')} className="shrink-0 flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-base text-[#8aaac8] hover:bg-white/[0.08] hover:text-white transition-colors" aria-label="scroll left">‹</button>
           </div>
 
           <div ref={scrollRef} className="flex overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
@@ -91,37 +91,37 @@ export default function DelayedGames({
               <Link
                 key={`${g.round}-${g.homeTeam}-${g.awayTeam}`}
                 href={g.href}
-                className={`relative group shrink-0 w-48 p-3 text-right transition-colors hover:bg-white/[0.04] ${i < pending.length - 1 ? 'border-l border-white/[0.05]' : ''}`}
+                className={`relative group shrink-0 w-56 p-3.5 text-right transition-colors hover:bg-white/[0.04] ${i < pending.length - 1 ? 'border-l border-white/[0.05]' : ''}`}
               >
-                <div className="mb-2.5 flex items-center gap-1.5 text-[9px] font-bold text-amber-400">
+                <div className="mb-3 flex items-center gap-1.5 text-xs font-bold text-amber-400">
                   <span className="rounded bg-amber-500/15 px-1.5 py-0.5">{roundLabel(g.round)}</span>
                   <span className="text-amber-400/80">⏱️ {en ? 'Postponed' : 'דחוי'}</span>
                 </div>
 
                 <div className="flex items-center gap-2 mb-1">
                   <TeamLogo logo={g.homeLogo} name={g.homeTeam} />
-                  <p className="min-w-0 break-words text-xs font-black text-[#e8edf5] group-hover:text-amber-300 transition-colors leading-snug flex-1 font-heading">{t(g.homeTeam)}</p>
+                  <p className="min-w-0 break-words text-[15px] font-black text-[#e8edf5] group-hover:text-amber-300 transition-colors leading-snug flex-1 font-heading">{t(g.homeTeam)}</p>
                 </div>
-                <div className="my-1.5 flex items-center gap-1.5 pr-9">
+                <div className="my-2 flex items-center gap-1.5 pr-11">
                   <div className="h-px flex-1 bg-white/[0.06]" />
-                  <span className="text-[9px] font-black text-[#3a5a7a]">VS</span>
+                  <span className="text-[11px] font-black text-[#4a6a8a]">VS</span>
                   <div className="h-px flex-1 bg-white/[0.06]" />
                 </div>
                 <div className="flex items-center gap-2">
                   <TeamLogo logo={g.awayLogo} name={g.awayTeam} />
-                  <p className="min-w-0 break-words text-xs font-black text-[#e8edf5] group-hover:text-amber-300 transition-colors leading-snug flex-1 font-heading">{t(g.awayTeam)}</p>
+                  <p className="min-w-0 break-words text-[15px] font-black text-[#e8edf5] group-hover:text-amber-300 transition-colors leading-snug flex-1 font-heading">{t(g.awayTeam)}</p>
                 </div>
 
-                <p className="mt-2 text-xs font-black text-[#8aaac8] font-body">
+                <p className="mt-2.5 text-sm font-black text-[#8aaac8] font-body">
                   {g.dateLabel
                     ? <span className="font-stats text-[#c8d8e8]">{g.dayLabel ? `${g.dayLabel} · ` : ''}{g.dateLabel}{g.time ? ` · ${g.time}` : ''}</span>
                     : <span className="text-[#5a7a9a]">{en ? 'New date TBD' : 'מועד חדש ייקבע'}</span>}
                 </p>
                 {g.location && (
-                  <p className="mt-0.5 break-words text-[10px] font-bold text-[#5a7a9a] font-body">📍 {g.location}</p>
+                  <p className="mt-1 break-words text-xs font-bold text-[#7a9aba] font-body">📍 {g.location}</p>
                 )}
                 {g.note && (
-                  <p className="mt-1.5 break-words rounded-md bg-amber-500/10 px-2 py-1 text-[10px] font-bold leading-snug text-amber-200/90 font-body">💬 {g.note}</p>
+                  <p className="mt-2 break-words rounded-md bg-amber-500/10 px-2 py-1.5 text-xs font-bold leading-snug text-amber-200/90 font-body">💬 {g.note}</p>
                 )}
               </Link>
             ))}
@@ -140,14 +140,14 @@ export default function DelayedGames({
                 href={g.href}
                 className="group rounded-xl border border-white/[0.07] bg-white/[0.04] px-3 py-2.5 transition hover:-translate-y-0.5 hover:border-amber-500/40 hover:bg-amber-500/[0.04]"
               >
-                <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-black">
+                <div className="mb-2 flex items-center gap-1.5 text-xs font-black">
                   <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-400">{roundLabel(g.round)}</span>
                   <span className="text-amber-400/70">⏱️ {en ? 'Make-up result' : 'תוצאת השלמה'}</span>
                   {g.dateLabel && <span className="ms-auto font-stats text-[#5a7a9a]">{g.dateLabel}</span>}
                 </div>
                 <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                   <div className="flex min-w-0 items-center justify-end gap-2">
-                    <p className={`min-w-0 break-words text-sm font-bold leading-tight font-heading ${homeWins ? 'text-white' : 'text-[#8aaac8]'}`}>{t(g.homeTeam)}</p>
+                    <p className={`min-w-0 break-words text-[15px] font-bold leading-tight font-heading ${homeWins ? 'text-white' : 'text-[#8aaac8]'}`}>{t(g.homeTeam)}</p>
                     <TeamLogo logo={g.homeLogo} name={g.homeTeam} />
                   </div>
                   <div className="min-w-[64px] shrink-0 rounded-lg bg-black/40 px-2 py-1.5 text-center">
@@ -157,11 +157,11 @@ export default function DelayedGames({
                   </div>
                   <div className="flex min-w-0 items-center justify-start gap-2">
                     <TeamLogo logo={g.awayLogo} name={g.awayTeam} />
-                    <p className={`min-w-0 break-words text-sm font-bold leading-tight font-heading ${!homeWins ? 'text-white' : 'text-[#8aaac8]'}`}>{t(g.awayTeam)}</p>
+                    <p className={`min-w-0 break-words text-[15px] font-bold leading-tight font-heading ${!homeWins ? 'text-white' : 'text-[#8aaac8]'}`}>{t(g.awayTeam)}</p>
                   </div>
                 </div>
                 {g.note && (
-                  <p className="mt-1.5 break-words text-[11px] font-bold leading-snug text-amber-200/80 font-body">💬 {g.note}</p>
+                  <p className="mt-2 break-words text-xs font-bold leading-snug text-amber-200/80 font-body">💬 {g.note}</p>
                 )}
               </Link>
             );
