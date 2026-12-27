@@ -279,7 +279,7 @@ export default async function CupStatsPage({
                       </p>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         {p.jersey_number !== null && (
-                          <span className="text-[10px] font-bold text-orange-400/80 shrink-0 font-stats">#{p.jersey_number}</span>
+                          <span className="text-[15px] leading-none font-bold text-orange-400 shrink-0 font-stats">#{p.jersey_number}</span>
                         )}
                         {p.team_name && (
                           <span className="min-w-0 break-words text-xs font-bold text-[#8aaac8] font-body">{displayName(p.team_name, lang)}</span>
